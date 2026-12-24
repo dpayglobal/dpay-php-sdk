@@ -30,7 +30,7 @@ final class ConnectPayoutService
      * needs a new key. The SDK never repeats a request on its own.
      *
      * @param string $ref your reference of the seller
-     * @param string $idempotencyKey 1-100 characters: letters, digits, `_`, `.`, `:`, `-`
+     * @param string $idempotencyKey 1-100 characters: letters, digits, `_`, `.`, `:`, `-`; unique across all your sellers
      */
     public function create(string $ref, string $idempotencyKey): ConnectPayoutResult
     {

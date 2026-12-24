@@ -375,7 +375,7 @@ if ($preview->canRequest()) {
     $refund->isSucceeded();                         // isFailed(), isPending() - wtedy powtórz z tym samym kluczem
 }
 
-$payout = $connect->payouts->create('seller-42', 'payout-2026-12-01');   // całe dostępne saldo
+$payout = $connect->payouts->create('seller-42', 'payout-seller-42-2026-12-01');   // całe dostępne saldo
 $payout->isFailed();
 
 $connect->merchants->get('seller-42')->getBalance();

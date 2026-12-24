@@ -9,7 +9,7 @@ use DPay\Webhook\ObjectFields;
 /**
  * Ledger row of a seller. For a seller you onboarded the list also holds refunds, captures and balance charges: their
  * getPaymentId() has a prefix (e.g. `ZWROT-`, `CAPTURE-`, `CHARGE-`) and the value can be negative, so summing the
- * values gives net movements, not sales.
+ * values gives net movements, not sales. A refund of a Connect payment adds no row, it only raises getRefundedAmountMinor().
  */
 final class MerchantTransaction
 {
