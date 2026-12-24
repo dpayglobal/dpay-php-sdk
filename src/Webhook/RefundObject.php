@@ -31,7 +31,10 @@ final class RefundObject
         return new self($data);
     }
 
-    /** Refund ID (`ZWROT-...`); null for a refund rejected before it was created. */
+    /**
+     * Refund ID (`ZWROT-...`, for a dpay Connect refund the UUID from ConnectRefund::getId()); null for a refund
+     * rejected before it was created.
+     */
     public function getId(): ?string
     {
         return ObjectFields::string($this->raw, 'id');

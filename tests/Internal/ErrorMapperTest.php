@@ -56,6 +56,14 @@ final class ErrorMapperTest extends TestCase
         self::assertSame('err01', $exception->getErrorCode());
     }
 
+    public function testNestedErrorObject(): void
+    {
+        $body = '{"error":{"code":"idempotency_conflict","message":"Key used with other data"}}';
+        $exception = $this->mapper->map(new ApiResponse(409, [], $body));
+        self::assertSame('Key used with other data', $exception->getMessage());
+        self::assertSame('idempotency_conflict', $exception->getErrorCode());
+    }
+
     public function testMaps404(): void
     {
         self::assertInstanceOf(

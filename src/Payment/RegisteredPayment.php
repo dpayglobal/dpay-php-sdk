@@ -19,23 +19,33 @@ final class RegisteredPayment
 
     private ?string $ipksef;
 
+    private bool $idempotentReplay;
+
     /**
      * @param array<mixed> $raw
      */
-    private function __construct(array $raw, string $transactionId, string $message, ?string $ipksef, string $currency)
-    {
+    private function __construct(
+        array $raw,
+        string $transactionId,
+        string $message,
+        ?string $ipksef,
+        string $currency,
+        bool $idempotentReplay
+    ) {
         $this->raw = $raw;
         $this->currency = $currency;
         $this->transactionId = $transactionId;
         $this->message = $message;
         $this->ipksef = $ipksef;
+        $this->idempotentReplay = $idempotentReplay;
     }
 
     /**
      * @param array<mixed> $data
      * @param string $currency currency of the registered amount (for getPaidTransaction())
+     * @param bool $idempotentReplay the API repeated the answer of an earlier request with the same idempotency key
      */
-    public static function fromArray(array $data, string $currency = Currency::PLN): self
+    public static function fromArray(array $data, string $currency = Currency::PLN, bool $idempotentReplay = false): self
     {
         $transactionId = $data['transactionId'] ?? null;
         $message = $data['msg'] ?? null;
@@ -45,7 +55,8 @@ final class RegisteredPayment
             is_scalar($transactionId) ? (string) $transactionId : '',
             is_scalar($message) ? (string) $message : '',
             isset($data['ipksef']) && is_string($data['ipksef']) ? $data['ipksef'] : null,
-            Currency::isValid($currency) ? $currency : Currency::PLN
+            Currency::isValid($currency) ? $currency : Currency::PLN,
+            $idempotentReplay
         );
     }
 
@@ -72,6 +83,15 @@ final class RegisteredPayment
     public function isInlineProcessing(): bool
     {
         return $this->message === 'Internal processing';
+    }
+
+    /**
+     * True when no new payment was registered: the API repeated its answer to an earlier request with the same
+     * idempotency key (ConnectClient only).
+     */
+    public function isIdempotentReplay(): bool
+    {
+        return $this->idempotentReplay;
     }
 
     public function getIpksef(): ?string

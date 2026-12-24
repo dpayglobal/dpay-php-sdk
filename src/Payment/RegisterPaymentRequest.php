@@ -7,6 +7,7 @@ namespace DPay\Payment;
 use DPay\Blik\BlikAliasRegistration;
 use DPay\Card\CardRecurringOperation;
 use DPay\Card\CardRecurringRegistration;
+use DPay\Connect\ConnectFee;
 use DPay\Currency;
 use DPay\Money;
 use DPay\Recurring\RecurringRegistration;
@@ -99,6 +100,8 @@ final class RegisterPaymentRequest
     private ?bool $efaktura = null;
 
     private ?InvoiceDetails $invoice = null;
+
+    private ?ConnectFee $connectFee = null;
 
     private function __construct(Money $amount, string $transactionType, ReturnUrls $urls)
     {
@@ -446,22 +449,67 @@ final class RegisterPaymentRequest
         return $this;
     }
 
+    /**
+     * Partner fee of this payment. Only for payments registered with ConnectClient - DPayClient rejects a request
+     * that carries it.
+     */
+    public function withConnectFee(ConnectFee $fee): self
+    {
+        $this->connectFee = $fee;
+
+        return $this;
+    }
+
     public function getAmount(): Money
     {
         return $this->amount;
     }
 
     /**
+     * Body of a merchant registration (DPayClient), without the checksum.
+     *
      * @return array<string, mixed>
      */
     public function toBody(string $service): array
+    {
+        if ($this->connectFee !== null) {
+            throw new InvalidArgumentException('A Connect fee can be used only with ConnectClient');
+        }
+
+        return ['service' => $service] + $this->body();
+    }
+
+    /**
+     * Body of an on-behalf registration (ConnectClient): no service and no checksum. Rejects what dpay Connect does not
+     * support; the choice of payment methods is checked by the API.
+     *
+     * @return array<string, mixed>
+     */
+    public function toConnectBody(): array
+    {
+        $this->assertConnectScope();
+        $body = $this->body();
+        if ($this->connectFee !== null) {
+            $fee = $this->connectFee->toArray();
+            if ($fee === []) {
+                throw new InvalidArgumentException('Connect fee needs an amount or an allocation');
+            }
+            $body['connect'] = $fee;
+        }
+
+        return $body;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function body(): array
     {
         $this->assertRecurringCombination();
         $this->assertDirectChannel();
         $this->assertEfakturaCombination();
 
         $body = [
-            'service' => $service,
             'value' => $this->amount->toDecimal(),
             'transactionType' => $this->transactionType,
             'url_success' => $this->urls->getSuccess(),
@@ -588,6 +636,30 @@ final class RegisterPaymentRequest
         }
 
         return $body;
+    }
+
+    private function assertConnectScope(): void
+    {
+        if ($this->amount->getCurrency() !== Currency::PLN) {
+            throw new InvalidArgumentException('Payment amount must be in PLN - dpay Connect supports no other currency');
+        }
+        if ($this->transactionType !== TransactionType::TRANSFERS) {
+            throw new InvalidArgumentException('dpay Connect supports only transactionType "transfers"');
+        }
+        $unsupported = [
+            'payout' => $this->payout,
+            'authorize_only' => $this->authorizeOnly === true ? true : null,
+            'recurring_registration' => $this->recurringRegistration,
+            'recurring_alias' => $this->recurringAlias,
+            'register_card_recurring' => $this->cardRecurring,
+            'card_recurring_alias' => $this->cardRecurringAlias,
+            'card_recurring_operation' => $this->cardRecurringOperation,
+        ];
+        foreach ($unsupported as $field => $value) {
+            if ($value !== null) {
+                throw new InvalidArgumentException(sprintf('%s is not supported by dpay Connect', $field));
+            }
+        }
     }
 
     private function assertAmountCurrency(string $currencyCode): void
