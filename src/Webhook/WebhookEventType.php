@@ -19,6 +19,15 @@ final class WebhookEventType
     public const RECURRING_PAYMENT_DECLINED = 'recurring_payment.declined';
     public const PAYOUT_PAID = 'payout.paid';
     public const PAYOUT_FAILED = 'payout.failed';
+    public const MERCHANT_UPDATED = 'merchant.updated';
+    public const REVERIFICATION_SUBMITTED = 'reverification.submitted';
+    public const INVITATION_IDENTITY_VERIFIED = 'invitation.identity_verified';
+    public const INVITATION_COMPLETED = 'invitation.completed';
+    public const INVITATION_SIGNED = 'invitation.signed';
+    public const AUTHORIZATION_REVOKED = 'authorization.revoked';
+    public const CONNECT_SELLER_AGREEMENT_ACCEPTED = 'connect.seller_agreement.accepted';
+    public const PARTNER_PAYOUT_PAID = 'partner_payout.paid';
+    public const PARTNER_PAYOUT_DECLINED = 'partner_payout.declined';
     public const WEBHOOK_TEST = 'webhook.test';
 
     /** Events a merchant endpoint can subscribe to and the Events API can filter on. */
@@ -34,6 +43,22 @@ final class WebhookEventType
         self::RECURRING_PAYMENT_DECLINED,
         self::PAYOUT_PAID,
         self::PAYOUT_FAILED,
+    ];
+
+    /**
+     * Events sent only to the endpoints of a dpay Connect partner (which can also subscribe to every MERCHANT event).
+     * They are not available in the Events API or in the `webhook` object of a request.
+     */
+    public const PARTNER = [
+        self::MERCHANT_UPDATED,
+        self::REVERIFICATION_SUBMITTED,
+        self::INVITATION_IDENTITY_VERIFIED,
+        self::INVITATION_COMPLETED,
+        self::INVITATION_SIGNED,
+        self::AUTHORIZATION_REVOKED,
+        self::CONNECT_SELLER_AGREEMENT_ACCEPTED,
+        self::PARTNER_PAYOUT_PAID,
+        self::PARTNER_PAYOUT_DECLINED,
     ];
 
     /** Events allowed in the `webhook` object of a payment registration. */

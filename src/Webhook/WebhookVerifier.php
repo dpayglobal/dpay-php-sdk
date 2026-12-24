@@ -11,6 +11,10 @@ use InvalidArgumentException;
  * Verifies dpay webhooks (Standard Webhooks): `webhook-signature` = `v1,` + base64(HMAC-SHA256(key, id.timestamp.body)),
  * where the key is the base64-decoded secret without the `whsec_` prefix. During secret rotation dpay sends two
  * signatures separated by a space - one match is enough.
+ *
+ * The secret belongs to the address that received the event: every endpoint has its own, and the address given in a
+ * payment registration has a separate one (a dpay Connect partner generates it in the partner portal). When one URL
+ * handles both, pass both secrets.
  */
 final class WebhookVerifier
 {
@@ -56,7 +60,7 @@ final class WebhookVerifier
         if ($id === null || $timestamp === null || $signatureHeader === null) {
             throw new SignatureVerificationException('Missing webhook-id, webhook-timestamp or webhook-signature header');
         }
-        if (preg_match('/^\d+$/', $timestamp) !== 1) {
+        if (preg_match('/^\d+\z/', $timestamp) !== 1) {
             throw new SignatureVerificationException('Invalid webhook-timestamp header');
         }
         if (abs(($now ?? time()) - (int) $timestamp) > $toleranceSeconds) {

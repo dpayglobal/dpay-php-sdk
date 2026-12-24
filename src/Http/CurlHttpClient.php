@@ -56,14 +56,26 @@ final class CurlHttpClient implements HttpClientInterface
         $body = curl_exec($handle);
         if ($body === false) {
             $message = sprintf('cURL error %d: %s', curl_errno($handle), curl_error($handle));
-            curl_close($handle);
+            self::close($handle);
 
             throw new TransportException($message);
         }
 
         $status = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
-        curl_close($handle);
+        self::close($handle);
 
         return new ApiResponse($status, $responseHeaders, (string) $body);
+    }
+
+    /**
+     * Needed only in PHP 7.4: since 8.0 the handle is an object freed on its own, and 8.5 deprecates curl_close().
+     *
+     * @param resource $handle CurlHandle since PHP 8.0
+     */
+    private static function close($handle): void
+    {
+        if (PHP_VERSION_ID < 80000) {
+            curl_close($handle);
+        }
     }
 }

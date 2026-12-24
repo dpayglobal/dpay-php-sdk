@@ -48,4 +48,19 @@ final class ApiRequest
     {
         return $this->body;
     }
+
+    /**
+     * var_dump() and print_r() without the partner key of dpay Connect.
+     *
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        $headers = $this->headers;
+        if (isset($headers['Authorization'])) {
+            $headers['Authorization'] = '***';
+        }
+
+        return ['method' => $this->method, 'url' => $this->url, 'headers' => $headers, 'body' => $this->body];
+    }
 }
