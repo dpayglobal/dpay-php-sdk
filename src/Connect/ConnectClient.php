@@ -44,7 +44,7 @@ final class ConnectClient
     ) {
         $this->config = ConnectConfig::fromArray($options);
         $httpClient = $this->config->httpClient() ?? new CurlHttpClient($this->config->timeout());
-        $api = new ConnectRequestor($this->config->apiKey(), new HttpTransport($this->config->baseUrls(), $httpClient));
+        $api = new ConnectRequestor(new HttpTransport($this->config->baseUrls(), $httpClient, $this->config->apiKey()));
 
         $this->consents = new ConsentService($api);
         $this->onboarding = new OnboardingService($api);

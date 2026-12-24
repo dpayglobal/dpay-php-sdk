@@ -21,12 +21,14 @@ final class ApiKey
     private Closure $value;
 
     /**
-     * @param mixed $value
+     * @param array<string, mixed> $options client options - as an array, because a string argument would be shown in the
+     *                                      trace of the exception below
      */
     public function __construct(
         #[\SensitiveParameter]
-        $value
+        array $options
     ) {
+        $value = $options['api_key'] ?? null;
         if (!is_string($value) || preg_match(self::PATTERN, $value) !== 1) {
             throw new InvalidArgumentException('Option "api_key" is required and must be a dpay Connect API key (dp_live_... or dp_test_..., 44 characters)');
         }

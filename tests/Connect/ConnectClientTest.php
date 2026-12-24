@@ -7,7 +7,10 @@ namespace DPay\Tests\Connect;
 use DPay\Connect\ConnectClient;
 use DPay\Connect\ConnectConfig;
 use DPay\Exception\AuthenticationException;
+use DPay\Exception\TransportException;
+use DPay\Http\ApiRequest;
 use DPay\Http\ApiResponse;
+use DPay\Http\HttpClientInterface;
 use DPay\Tests\Support\MockHttpClient;
 use Exception;
 use InvalidArgumentException;
@@ -75,6 +78,7 @@ final class ConnectClientTest extends TestCase
             self::fail('Expected an exception');
         } catch (InvalidArgumentException $exception) {
             self::assertStringNotContainsString('ExampleKey', $exception->getMessage());
+            self::assertStringNotContainsString('dp_test_E', (string) $exception);
         }
     }
 
@@ -112,6 +116,37 @@ final class ConnectClientTest extends TestCase
             self::fail('Expected an exception');
         } catch (AuthenticationException $exception) {
             self::assertStringNotContainsString('ExampleKey', (string) $exception);
+        }
+    }
+
+    /** Error trackers record the arguments of every frame of a trace. */
+    public function testKeyIsNotInTheTraceOfANetworkError(): void
+    {
+        $client = new ConnectClient(['api_key' => self::KEY, 'http_client' => new class () implements HttpClientInterface {
+            public function request(ApiRequest $request): ApiResponse
+            {
+                throw new TransportException('cURL error 28');
+            }
+        }]);
+        $previous = ini_set('zend.exception_ignore_args', '0');
+
+        try {
+            $client->merchants->get('seller-1');
+            self::fail('Expected an exception');
+        } catch (TransportException $exception) {
+            $checked = 0;
+            foreach ($exception->getTrace() as $frame) {
+                if (strpos($frame['class'] ?? '', 'DPay\\Tests\\') === 0 && $frame['function'] !== 'request') {
+                    break; // PHPUnit frames below
+                }
+                self::assertStringNotContainsString('ExampleKey', print_r($frame['args'] ?? [], true), $frame['function']);
+                $checked++;
+            }
+            self::assertGreaterThan(3, $checked);
+        } finally {
+            if ($previous !== false) {
+                ini_set('zend.exception_ignore_args', $previous);
+            }
         }
     }
 

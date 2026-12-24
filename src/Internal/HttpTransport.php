@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DPay\Internal;
 
+use DPay\Connect\ApiKey;
 use DPay\Exception\ApiErrorException;
 use DPay\Exception\ApiServerException;
 use DPay\Exception\TransportException;
@@ -26,8 +27,15 @@ final class HttpTransport
 
     private ErrorMapper $errorMapper;
 
-    public function __construct(BaseUrls $baseUrls, HttpClientInterface $httpClient)
+    private ?ApiKey $apiKey;
+
+    /**
+     * @param ApiKey|null $apiKey sent as a bearer token. It is added here and not passed as a header by the caller, so that
+     *                            it never becomes a function argument recorded in an exception trace
+     */
+    public function __construct(BaseUrls $baseUrls, HttpClientInterface $httpClient, ?ApiKey $apiKey = null)
     {
+        $this->apiKey = $apiKey;
         $this->baseUrls = $baseUrls;
         $this->httpClient = $httpClient;
         $this->errorMapper = new ErrorMapper();
@@ -50,6 +58,9 @@ final class HttpTransport
                 throw new InvalidArgumentException(sprintf('Invalid request header "%s"', $name));
             }
             $headers[$name] = $value;
+        }
+        if ($this->apiKey !== null) {
+            $headers['Authorization'] = 'Bearer ' . $this->apiKey->reveal();
         }
 
         $encoded = null;

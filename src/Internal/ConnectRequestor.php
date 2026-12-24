@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace DPay\Internal;
 
-use DPay\Connect\ApiKey;
 use DPay\Exception\ApiErrorException;
 use DPay\Http\ApiResponse;
 
@@ -15,13 +14,10 @@ final class ConnectRequestor
 {
     private const PARTNER_API = '/api/partner/v1';
 
-    private ApiKey $apiKey;
-
     private HttpTransport $transport;
 
-    public function __construct(ApiKey $apiKey, HttpTransport $transport)
+    public function __construct(HttpTransport $transport)
     {
-        $this->apiKey = $apiKey;
         $this->transport = $transport;
     }
 
@@ -79,7 +75,7 @@ final class ConnectRequestor
      */
     public function sendRaw(string $method, string $host, string $path, ?array $body, array $headers = []): ApiResponse
     {
-        return $this->transport->sendRaw($method, $host, $path, $body, ['Authorization' => 'Bearer ' . $this->apiKey->reveal()] + $headers);
+        return $this->transport->sendRaw($method, $host, $path, $body, $headers);
     }
 
     public function mapError(ApiResponse $response): ApiErrorException

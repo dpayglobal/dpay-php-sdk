@@ -38,7 +38,7 @@ final class ConnectConfig
         ClientOptions::assertKnown($options, self::KNOWN_OPTIONS);
 
         return new self(
-            new ApiKey($options['api_key'] ?? null),
+            new ApiKey($options),
             ClientOptions::timeout($options),
             ClientOptions::httpClient($options),
             ClientOptions::baseUrls($options)
