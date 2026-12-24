@@ -21,12 +21,16 @@ final class ErrorMapper
         $status = $response->getStatus();
         $rawBody = $response->getBody();
         $data = $response->decodeJson() ?? [];
+        // One API error family nests the code and the message: {"error": {"code", "message"}}
+        $nested = is_array($data['error'] ?? null) ? $data['error'] : [];
 
         $message = 'Unexpected API error';
         if (isset($data['message']) && is_string($data['message'])) {
             $message = $data['message'];
         } elseif (isset($data['msg']) && is_string($data['msg'])) {
             $message = $data['msg'];
+        } elseif (isset($nested['message']) && is_string($nested['message'])) {
+            $message = $nested['message'];
         }
 
         $errorCode = null;
@@ -34,6 +38,8 @@ final class ErrorMapper
             $errorCode = $data['code'];
         } elseif (isset($data['errorcode']) && is_string($data['errorcode'])) {
             $errorCode = $data['errorcode'];
+        } elseif (isset($nested['code']) && is_string($nested['code'])) {
+            $errorCode = $nested['code'];
         }
         $reason = isset($data['reason']) && is_string($data['reason']) ? $data['reason'] : null;
 

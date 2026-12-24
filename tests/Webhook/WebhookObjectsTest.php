@@ -12,6 +12,9 @@ use DPay\Webhook\PayoutObject;
 use DPay\Webhook\RecurringPaymentObject;
 use DPay\Webhook\RefundObject;
 use DPay\Webhook\WebhookEvent;
+use DPay\Webhook\WebhookEventType;
+use DPay\Webhook\WebhookTarget;
+use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -241,6 +244,34 @@ final class WebhookObjectsTest extends TestCase
         self::assertNull($event->getPayment());
         self::assertNull($event->getPayout());
         self::assertSame('webhook_endpoint', $event->getObjectType());
+    }
+
+    /** Every partner event is covered by connect_vectors.json; here only what the vectors cannot express. */
+    public function testPartnerPayoutAmountIsMoney(): void
+    {
+        $event = $this->event('partner_payout.paid', [
+            'object' => 'partner_payout',
+            'id' => 15,
+            'amount' => 12345,
+            'currency' => 'PLN',
+            'status' => 'paid',
+            'paid_at' => '2026-12-01T10:00:00Z',
+        ]);
+
+        $payout = $event->getPartnerPayout();
+        self::assertNotNull($payout);
+        self::assertTrue($payout->getAmount()->equals(Money::pln(12345)));
+        self::assertNull($event->getPayout());
+        self::assertNull($event->getMerchant());
+    }
+
+    /** The API refuses partner types in a per-request webhook and in the merchant Events API. */
+    public function testPartnerTypesAreNotMerchantTypes(): void
+    {
+        self::assertSame([], array_intersect(WebhookEventType::PARTNER, WebhookEventType::MERCHANT));
+
+        $this->expectException(InvalidArgumentException::class);
+        WebhookTarget::create('https://shop.example/webhook', [WebhookEventType::PARTNER_PAYOUT_PAID]);
     }
 
     public function testMissingFieldsFallBack(): void

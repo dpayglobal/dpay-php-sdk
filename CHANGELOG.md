@@ -6,7 +6,7 @@ wersjonowanie zgodne z [SemVer](https://semver.org/lang/pl/).
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-11-19
+## [0.3.0] - 2026-12-24
 
 Wersja dogania dokumentację API dpay (OpenAPI 1.6.0) i działa z obecnym API - nie wymaga nowego wydania API.
 
@@ -30,6 +30,24 @@ Wersja dogania dokumentację API dpay (OpenAPI 1.6.0) i działa z obecnym API - 
 
 ### Added
 
+- **dpay Connect** - `DPay\Connect\ConnectClient` dla platform działających w imieniu sprzedawców (klucz API partnera
+  zamiast nazwy serwisu i Secret Hash):
+  - `consents`, `onboarding` (szkic, segmenty danych, dokumenty, beneficjenci, `finalize()`), `invitations`
+    i `activation`;
+  - `merchants`: lista, saldo, transakcje, rozliczenia i `accountFrame()`; listy mają `list()` ze stronami
+    (`CursorPage`) i `iterate()`;
+  - `payments->register()` w imieniu sprzedawcy - ten sam `RegisterPaymentRequest`, opcjonalna opłata partnera
+    `withConnectFee(ConnectFee)`; `DPayClient` odrzuca żądanie z tą opłatą;
+  - `refunds->create()` i `preview()` oraz `payouts->create()`; nieudany zwrot i nieudana wypłata (HTTP 409)
+    to wynik, nie wyjątek;
+  - klucz idempotencji jest wymaganym argumentem, a `RegisteredPayment::isIdempotentReplay()`
+    i `PaymentRejectedException::isIdempotentReplay()` rozpoznają odpowiedź powtórzoną (`Idempotent-Replay`).
+- Webhooki partnera: 9 typów zdarzeń w `WebhookEventType::PARTNER` oraz `WebhookEvent::getMerchant()`,
+  `getReverification()`, `getAuthorization()`, `getConnectSellerAgreement()`, `getInvitation()`
+  i `getPartnerPayout()`. API zdarzeń i `WebhookTarget` przyjmują nadal tylko typy sprzedawcy.
+- `ApiErrorException::getErrorCode()` i komunikat także z błędu zagnieżdżonego `{"error": {"code", "message"}}`.
+- `tests/Fixtures/connect_vectors.json`: wspólne przypadki dpay Connect dla wszystkich SDK dpay (żądania,
+  odpowiedzi, błędy i webhooki; format w kluczu `_format`).
 - IPN `alias_update` (BLIK OneClick i płatności cykliczne): `IpnVerifier::constructEvent()` weryfikuje podpis
   `sha256(id . hash . type . version)`, `IpnType::ALIAS_UPDATE`, `IpnEvent::isAliasUpdate()`
   i `getAliasUpdate()` (`AliasUpdate` ze stałymi `change_type`, `alias_type` i `alias_status`).

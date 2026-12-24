@@ -286,6 +286,115 @@ już przycięte, więc `" 2026-08-01\n"` trafia do API jako `"2026-08-01"`. Iden
 i daty, z których nic nie zostaje, rzucają `InvalidArgumentException` (`transaction_id must not be empty`);
 powód zwrotu, z którego nic nie zostaje, jest wysyłany jako pusty.
 
+## dpay Connect
+
+`ConnectClient` jest dla platform (partnerów), które zakładają konta sprzedawcom i działają w ich imieniu. Ma własny
+klucz API - bez nazwy serwisu, Secret Hash i sum kontrolnych - i nie zmienia nic w `DPayClient`.
+
+```php
+use DPay\Connect\ConnectClient;
+
+$connect = new ConnectClient(['api_key' => 'dp_test_...']);
+```
+
+Sprzedawcę wskazuje Twoja referencja (`ref`): litery, cyfry, `.`, `_` i `-`, najwyżej 128 znaków. O trybie (sandbox
+czy produkcja) decyduje konto partnera, nie prefiks klucza.
+
+### Onboarding sprzedawcy
+
+```php
+$consents = $connect->consents->list();             // pokaż zgody sprzedawcy: getTitle(), getContentMarkdown()
+
+$connect->onboarding->create([
+    'partner_external_ref' => 'seller-42',
+    'first_name' => 'Jan',
+    'last_name' => 'Przykładowy',
+    'email' => 'jan@sprzedawca.example',
+    'phone' => '500600700',
+    'consents' => [1, 2],                           // getId() zaakceptowanych zgód
+]);
+$connect->onboarding->updateCompany('seller-42', ['has_nip' => true, 'nip' => '...', /* ... */]);
+
+$next = $connect->onboarding->finalize('seller-42')->getNextAction();
+if ($next !== null && $next->getUrl() !== null) {
+    header('Location: ' . $next->getUrl());         // dalszy krok na stronie dpay
+    exit;
+}
+```
+
+Dane segmentów to tablice z nazwami pól API; sprawdza je API (`InvalidRequestException::getFieldErrors()`), a każda
+aktualizacja zastępuje cały segment. Pozostałe metody: `updateBankAccount()`, `updateIdentity()`,
+`updateRepresentation()`, `uploadDocument()` (`DocumentUpload`), `addBeneficiary()`, `removeBeneficiary()`, a także
+`$connect->invitations` (zaproszenia reprezentantów i beneficjentów) i `$connect->activation` (opłata aktywacyjna
+i sprawdzenie właściciela rachunku).
+
+### Płatność w imieniu sprzedawcy
+
+```php
+use DPay\Connect\ConnectFee;
+use DPay\Exception\PaymentRejectedException;
+
+$request = RegisterPaymentRequest::create(Money::pln(10000), TransactionType::TRANSFERS, $urls)
+    ->withDescription('Zamówienie #1234')
+    ->withConnectFee(ConnectFee::create(Money::pln(500)));   // opcjonalnie: Twoja opłata za tę płatność
+
+try {
+    $payment = $connect->payments->register('seller-42', $request, 'order-1234-1');
+    $payment->getRedirectUrl();
+    $payment->isIdempotentReplay();                 // true - płatność z wcześniejszego żądania z tym kluczem
+} catch (PaymentRejectedException $exception) {
+    // odmowa jest zapisana pod tym kluczem - kolejna próba potrzebuje nowego, np. "order-1234-2"
+}
+```
+
+Connect obsługuje PLN i `transactionType` `transfers`. Zlecenie wypłaty, preautoryzację i płatności cykliczne SDK
+odrzuca przed wysłaniem.
+
+### Klucze idempotencji
+
+Klucz jest wymagany w `payments->register()`, `refunds->create()` i `payouts->create()`, a SDK nigdy nie tworzy go
+sam i nie ponawia żądań. Zapisz go przed wysłaniem:
+
+- błąd sieci (`TransportException`) lub 5xx (`ApiServerException`) - powtórz z tym samym kluczem i tymi samymi danymi;
+- `PAYMENT_IN_PROGRESS` lub `PAYMENT_PENDING_RECONCILIATION` (`getErrorCode()`, HTTP 409) - wynik nie jest jeszcze
+  znany, nie używaj nowego klucza;
+- odmowa płatności, nieudany zwrot lub nieudana wypłata - nowa próba potrzebuje nowego klucza.
+
+Wypłata bez obiektu wypłaty w odpowiedzi (`getPayout()` zwraca `null`) nie jest chroniona kluczem: powtórka po
+zakończeniu pierwszej zleca kolejną wypłatę dostępnego salda.
+
+### Zwroty, wypłaty i dane sprzedawcy
+
+```php
+use DPay\Connect\ConnectRefundRequest;
+
+$refundRequest = ConnectRefundRequest::create($payment->getTransactionId(), Money::pln(2500))->withReason('Zwrot towaru');
+$preview = $connect->refunds->preview('seller-42', $refundRequest);
+if ($preview->canRequest()) {
+    $refund = $connect->refunds->create('seller-42', $refundRequest, 'refund-77');
+    $refund->isSucceeded();                         // isFailed(), isPending() - wtedy powtórz z tym samym kluczem
+}
+
+$payout = $connect->payouts->create('seller-42', 'payout-seller-42-2026-12-01');   // całe dostępne saldo
+$payout->isFailed();
+
+$connect->merchants->get('seller-42')->getBalance();
+foreach ($connect->merchants->iterateTransactions('seller-42') as $transaction) {
+    $transaction->getValue();                       // np. "100.00"; getRefundedAmountMinor() - grosze
+}
+$connect->merchants->accountFrame('seller-42')->getEmbedUrl();           // panel sprzedawcy do osadzenia w iframe
+```
+
+Nieudany zwrot i nieudana wypłata to wynik, nie wyjątek - sprawdź `isFailed()`. Zwroty płatności produkcyjnych API
+odrzuca obecnie kodem `CONNECT_LIVE_REFUND_NOT_READY`.
+
+### Webhooki partnera
+
+`WebhookVerifier` działa tak samo jak dla sprzedawcy. Zdarzenia partnera (`WebhookEventType::PARTNER`) mają obiekty
+`getMerchant()`, `getReverification()`, `getAuthorization()`, `getConnectSellerAgreement()`, `getInvitation()`
+i `getPartnerPayout()`, a sprzedawcę wskazuje `getMerchantRef()`. Endpoint partnera i adres podany w płatności
+(`withWebhook()`) mają różne sekrety `whsec_...` - weryfikuj każdy adres jego sekretem.
+
 ## Obsługa błędów
 
 Wszystkie wyjątki SDK implementują `DPay\Exception\ExceptionInterface`.
@@ -324,6 +433,9 @@ Odmowa karty z HTTP 200 (`success: false`) rzuca `CardPaymentException`: `getErr
 | `timeout` | int | Timeout HTTP w sekundach (domyślnie 30) |
 | `http_client` | HttpClientInterface | Własny klient HTTP (testy, proxy) |
 | `base_urls` | array | Nadpisanie hostów API, klucze: `api_payments`, `panel`, `gateway` |
+
+`ConnectClient` przyjmuje `api_key` (wymagane, `dp_live_...` lub `dp_test_...`) zamiast `service` i `secret_hash`;
+pozostałe opcje są takie same.
 
 ## Licencja
 

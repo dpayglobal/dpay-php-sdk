@@ -6,6 +6,7 @@ namespace DPay;
 
 use DPay\Http\HttpClientInterface;
 use DPay\Internal\BaseUrls;
+use DPay\Internal\ClientOptions;
 use InvalidArgumentException;
 
 final class Config
@@ -41,11 +42,7 @@ final class Config
      */
     public static function fromArray(array $options): self
     {
-        foreach (array_keys($options) as $key) {
-            if (!in_array($key, self::KNOWN_OPTIONS, true)) {
-                throw new InvalidArgumentException(sprintf('Unknown option "%s"', $key));
-            }
-        }
+        ClientOptions::assertKnown($options, self::KNOWN_OPTIONS);
 
         $service = $options['service'] ?? null;
         if (!is_string($service) || $service === '') {
@@ -57,29 +54,13 @@ final class Config
             throw new InvalidArgumentException('Option "secret_hash" is required and must be a non-empty string');
         }
 
-        $timeout = $options['timeout'] ?? 30;
-        if (!is_int($timeout) || $timeout < 1) {
-            throw new InvalidArgumentException('Option "timeout" must be a positive integer');
-        }
-
-        $httpClient = $options['http_client'] ?? null;
-        if ($httpClient !== null && !$httpClient instanceof HttpClientInterface) {
-            throw new InvalidArgumentException('Option "http_client" must implement HttpClientInterface');
-        }
-
-        $baseUrlOverrides = $options['base_urls'] ?? [];
-        if (!is_array($baseUrlOverrides)) {
-            throw new InvalidArgumentException('Option "base_urls" must be an array');
-        }
-        $normalizedBaseUrls = [];
-        foreach ($baseUrlOverrides as $host => $url) {
-            if (!is_string($url) || $url === '') {
-                throw new InvalidArgumentException('Base URLs must be non-empty strings');
-            }
-            $normalizedBaseUrls[(string) $host] = $url;
-        }
-
-        return new self($service, $secretHash, $timeout, $httpClient, new BaseUrls($normalizedBaseUrls));
+        return new self(
+            $service,
+            $secretHash,
+            ClientOptions::timeout($options),
+            ClientOptions::httpClient($options),
+            ClientOptions::baseUrls($options)
+        );
     }
 
     public function service(): string

@@ -7,6 +7,7 @@ namespace DPay\Tests;
 use DPay\Card\CardData;
 use DPay\Card\CardRecurringRegistration;
 use DPay\Config;
+use DPay\Connect\ConnectClient;
 use DPay\Currency;
 use DPay\Exception\SignatureVerificationException;
 use DPay\Internal\ApiRequestor;
@@ -50,6 +51,12 @@ final class StrictAnchorsTest extends TestCase
     {
         $api = static function (): ApiRequestor {
             return new ApiRequestor(Config::fromArray(['service' => 'MyShop', 'secret_hash' => 'secret123']), new MockHttpClient());
+        };
+        $connect = static function (): ConnectClient {
+            return new ConnectClient([
+                'api_key' => 'dp_test_ExampleKeyExampleKeyExampleKey000001',
+                'http_client' => new MockHttpClient(),
+            ]);
         };
         $request = static function (): RegisterPaymentRequest {
             return RegisterPaymentRequest::create(
@@ -137,6 +144,30 @@ final class StrictAnchorsTest extends TestCase
                     return (new EventService($api()))->list(['starting_after' => "evt_01k6a8q2m4pz7h8c3v5n9t2x6y\n"]);
                 },
                 'starting_after must be an event id (evt_...)',
+            ],
+            'connect api key' => [
+                static function () {
+                    return new ConnectClient(['api_key' => "dp_test_ExampleKeyExampleKeyExampleKey000001\n"]);
+                },
+                'Option "api_key" is required and must be a dpay Connect API key',
+            ],
+            'connect seller reference' => [
+                static function () use ($connect) {
+                    return $connect()->merchants->get("seller-1\n");
+                },
+                'ref must be non-empty and contain only',
+            ],
+            'connect new seller reference' => [
+                static function () use ($connect) {
+                    return $connect()->onboarding->create(['partner_external_ref' => "seller-1\n"]);
+                },
+                'partner_external_ref must be non-empty and contain only',
+            ],
+            'connect payout key' => [
+                static function () use ($connect) {
+                    return $connect()->payouts->create('seller-1', "payout-1\n");
+                },
+                'Idempotency key must be 1-100 characters',
             ],
         ];
     }
