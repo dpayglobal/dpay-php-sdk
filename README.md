@@ -360,6 +360,9 @@ sam i nie ponawia żądań. Zapisz go przed wysłaniem:
   znany, nie używaj nowego klucza;
 - odmowa płatności, nieudany zwrot lub nieudana wypłata - nowa próba potrzebuje nowego klucza.
 
+Wypłata bez obiektu wypłaty w odpowiedzi (`getPayout()` zwraca `null`) nie jest chroniona kluczem: powtórka po
+zakończeniu pierwszej zleca kolejną wypłatę dostępnego salda.
+
 ### Zwroty, wypłaty i dane sprzedawcy
 
 ```php

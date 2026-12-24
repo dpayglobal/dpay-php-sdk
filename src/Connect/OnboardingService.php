@@ -154,8 +154,7 @@ final class OnboardingService
      * Identity of a natural person or a sole trader (not of a company representative).
      *
      * @param array<string, mixed> $data
-     * @phpstan-param IdentityData $data `document_type`: 1 national ID card, 2 residence card, 3 passport. Always send
-     *        `apartment_number` and `voivodeship` too, as an empty string when there is none
+     * @phpstan-param IdentityData $data `document_type`: 1 national ID card, 2 residence card, 3 passport
      */
     public function updateIdentity(string $ref, array $data): Onboarding
     {
